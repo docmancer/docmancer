@@ -2,8 +2,8 @@
 
 Every mutation resolves its target server-side through ``AddressIndex``
 (never a caller-supplied absolute path), guards existing-file changes with
-a content hash, writes through a same-directory temp file plus
-``os.replace``, and returns only after the canonical bytes are durable.
+a content hash, flushes canonical bytes in a same-directory temporary file,
+then uses ``os.replace`` and syncs directory entries where supported.
 There is no DB-first acceptance path and no file-materialisation state
 machine: success is defined purely by "the file is on disk."
 """
@@ -17,6 +17,7 @@ import uuid
 from dataclasses import asdict
 from pathlib import Path
 
+from docmancer.core.filesystem import fsync_directory
 from docmancer.memory.tree.addressing import AddressIndex
 from docmancer.memory.tree.contracts import (
     VALID_AUTHORITY,
@@ -50,23 +51,15 @@ def _atomic_write(path: Path, data: bytes) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
-        _fsync_directory(path.parent)
+        fsync_directory(path.parent)
     finally:
         tmp_path.unlink(missing_ok=True)
-
-
-def _fsync_directory(path: Path) -> None:
-    descriptor = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
 
 
 def _unlink_durable(path: Path) -> None:
     parent = path.parent
     path.unlink()
-    _fsync_directory(parent)
+    fsync_directory(parent)
 
 
 def _validate_choice(field: str, value: str, allowed: set[str]) -> None:

@@ -19,6 +19,8 @@ from pathlib import Path
 
 from filelock import FileLock
 
+from docmancer.core.filesystem import fsync_directory
+
 _VERSION_STAMP_RE = re.compile(r"<!--\s*docmancer:version\s+([^\s>]+)\s*-->")
 
 
@@ -121,11 +123,7 @@ def _atomic_bytes(path: Path, content: bytes) -> None:
             os.fsync(handle.fileno())
             temporary = Path(handle.name)
         os.replace(temporary, path)
-        directory_fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+        fsync_directory(path.parent)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

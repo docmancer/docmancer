@@ -16,6 +16,7 @@ from typing import Any, Iterable
 import yaml
 
 from docmancer.ai.provider_protocol import CompletionOptions
+from docmancer.core.filesystem import fsync_directory
 from docmancer.memory.tree.providerless_context import (
     ClusterMember,
     ConflictEntry,
@@ -172,11 +173,7 @@ def _atomic_text(path: Path, text: str) -> None:
             os.fsync(handle.fileno())
             temporary = Path(handle.name)
         os.replace(temporary, path)
-        descriptor = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        fsync_directory(path.parent)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
